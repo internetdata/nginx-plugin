@@ -4,7 +4,7 @@
 // This is njs, the JavaScript inside nginx. The releases Debian and Ubuntu package have no destructuring, spread,
 // classes, for...of, optional chaining, BigInt or await in a call's arguments, so nothing here uses them.
 
-const USER_AGENT = 'internetdata-nginx/1.0.0';
+const USER_AGENT = 'internetdata-nginx/1.0.1';
 const SIGNALS = ['vpn', 'tor', 'pubproxy', 'resproxy', 'mobproxy', 'dcproxy', 'ispproxy', 'hosting', 'relay', 'smtp'];
 const PROXIES = ['pubproxy', 'resproxy', 'mobproxy', 'dcproxy', 'ispproxy'];
 
