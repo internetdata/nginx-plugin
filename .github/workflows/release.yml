@@ -1,0 +1,35 @@
+name: Release
+
+# A v<version> tag is the release: the files nginx loads as one archive, which the README downloads, on a GitHub Release
+# whose notes are the version's CHANGELOG.md section. A re-run edits the release rather than failing on it.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  github-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag names the module's version
+        run: |
+          grep -qxF "const USER_AGENT = 'internetdata-nginx/${GITHUB_REF_NAME#v}';" internetdata.js ||
+            { echo "${GITHUB_REF_NAME} is not internetdata.js's version" >&2; exit 1; }
+      - name: GitHub Release from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '/^## /{ if (found) exit; found = ($2 == v); next } found' CHANGELOG.md > notes.md
+          grep -q '^### ' notes.md || { echo "CHANGELOG.md has no section for ${v}" >&2; exit 1; }
+          bash scripts/pack.sh
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          fi
+          gh release upload "$GITHUB_REF_NAME" internetdata-nginx.tar.gz --clobber
