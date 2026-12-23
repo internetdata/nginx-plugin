@@ -84,6 +84,7 @@ if (process.argv[3] === 'js_access') {
     assert.equal((await visit('refuse.test', '81.2.69.142', {}, '/staff')).status, 401, 'no way past a password');
     assert.equal((await visit('refuse.test', '185.65.134.1', staff, '/staff')).status, 403);
 }
+await visit('log.test', '45.33.0.4');
 const logged = await app('log.test', '185.65.134.1');
 assert.deepEqual([logged.matched, logged.vpn], ['vpn,country,company', '1']);
 assert.deepEqual(await app('quiet.test', '185.65.134.1', forged), { matched: 'vpn' });

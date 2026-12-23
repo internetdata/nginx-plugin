@@ -130,6 +130,7 @@ DOCKER
     packaged="$(docker logs "$network-$host" 2>&1; docker exec "$network-$host" sh -c 'cat /var/log/nginx/error.log 2> /dev/null' || true)"
     grep -qF 'internetdata: $internetdata_block is "proxies", and proxies is none of vpn' <<< "$packaged" ||
         { echo "the log never said which setting is wrong"; return 1; }
+    grep -qF 'which crawlers are genuine' <<< "$packaged" || { echo "the log never warned of refusing a search engine"; return 1; }
 }
 
 aliases=()

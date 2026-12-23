@@ -196,7 +196,8 @@ function numberOf(value, otherwise) {
 
 /**
  * What a visitor matches: a signal $internetdata_block names, or country, asn or company. A bot whose operator vouches
- * for its address is never refused for where it comes from: search engines crawl from hosting networks, and one country.
+ * for its address is never refused for where it comes from: search engines crawl from hosting networks, and from one
+ * country.
  */
 function judge(settings, found) {
     if (found.verifiedBot) {
@@ -220,7 +221,10 @@ function judge(settings, found) {
     return matched;
 }
 
-/** Says which rules the key's answers can't decide, since nothing else shows that they never match. */
+/**
+ * Says which rules the key's answers can't decide, since nothing else shows that they never match, and which can catch
+ * a search engine where no answer says who is one.
+ */
 function warnOfGaps(r, settings, found) {
     const gap = (what) => {
         say(r, what + ', which your plan\'s answers don\'t include, so it never matches', 60 * 60 * 1000);
@@ -232,6 +236,11 @@ function warnOfGaps(r, settings, found) {
     });
     if (settings.blockCompanies.length > 0 && !found.company) {
         gap('$internetdata_block_companies is a rule on the company');
+    }
+    if (!found.bots && (settings.block.includes('hosting') || settings.allowCountries.length > 0)) {
+        say(r, 'your plan\'s answers don\'t say which crawlers are genuine, so $internetdata_block\'s hosting and '
+            + '$internetdata_allow_countries can refuse a search engine: name its ranges in $internetdata_allow_ips',
+        60 * 60 * 1000);
     }
 }
 
@@ -360,14 +369,16 @@ function rest(dict, site, found) {
     }
 }
 
-// No timer of ours runs beside a fetch. A worker of njs 1.0.2 crashes when a request ends with its fetch still open, and
-// in Debian's 0.8.9 a request that clears a timer after one never ends. So js_fetch_timeout is what bounds it.
+// No timer of ours runs beside a fetch. A worker of njs 1.0.2 crashes when a request ends with its fetch still open,
+// and in Debian's 0.8.9 a request that clears a timer after one never ends. So js_fetch_timeout is what bounds it.
 async function ask(settings, ip) {
     let reply;
     let body;
     try {
         reply = await ngx.fetch(settings.baseUrl.replace(/\/+$/, '') + '/' + encodeURIComponent(ip), {
-            headers: { Authorization: 'Bearer ' + settings.apiKey, Accept: 'application/json', 'User-Agent': USER_AGENT },
+            headers: {
+                Authorization: 'Bearer ' + settings.apiKey, Accept: 'application/json', 'User-Agent': USER_AGENT,
+            },
         });
         body = await reply.text();
     } catch (err) {
@@ -419,6 +430,7 @@ function recordOf(answer) {
         networkType: text(asn.type),
         vpnProvider: text((answer.vpn || {}).provider),
         verifiedBot: (answer.bot || {}).verified === true,
+        bots: typeof answer.bot === 'object',
     };
     if (answer.company) {
         found.company = {
