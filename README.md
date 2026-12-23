@@ -52,7 +52,7 @@ http {
 
 5. Check and load it: `sudo nginx -t && sudo nginx -s reload`.
 
-`resolver` is where nginx looks up the API's own address: your network's DNS server, or a public one as above. With no rules, the module refuses no one and only tells your app who each visitor is. A location without `js_access` isn't checked.
+`resolver` is where nginx looks up the API's own address: your network's DNS server, or a public one as above. With no rules, the module refuses no one and only tells your app who each visitor is. A location without `js_access` isn't checked, but give it `proxy.conf` too where it reaches the same app: that file is what drops the headers a visitor makes up.
 
 Keep the line with your key in a file only root can read, and `include` it: nginx reads its configuration as root.
 
@@ -75,7 +75,7 @@ Keep the line with your key in a file only root can read, and `include` it: ngin
     }
 ```
 
-Don't combine it with `satisfy any`, where a visitor who passes the check would be let past a password.
+On this route, `set` a setting in a location and never in the `server` block, whose `set` lines nginx runs again for the check. And don't combine it with `satisfy any`, where a visitor who passes the check would be let past a password.
 
 ### PHP and other FastCGI apps
 
@@ -93,7 +93,7 @@ Have nginx's [realip module](https://nginx.org/en/docs/http/ngx_http_realip_modu
 
 ## Read the visitor
 
-Your app gets a header for each thing that is known, and none for what isn't. A header the visitor sends under one of these names never reaches it, so it can trust them. Each is also an nginx variable, for a log format or a rule of your own.
+Your app gets a header for each thing that is known, and none for what isn't. A header the visitor sends under one of these names never reaches it, so it can trust them. (nginx drops one spelled with underscores by itself: leave `underscores_in_headers` off, as it is by default.) Each is also an nginx variable, for a log format or a rule of your own.
 
 | Header | Variable | Example | What it holds |
 | --- | --- | --- | --- |
@@ -131,7 +131,7 @@ Declare each setting once, in the `http` block, with `js_var`. A list takes comm
 | `$internetdata_block_message` | | The sentence a refused visitor reads, in place of one naming what was found |
 | `$internetdata_fail_closed` | `off` | `on` refuses visitors while a lookup can't be made |
 | `$internetdata_forward` | `on` | `off` leaves everything but the match and the error out of the headers |
-| `$internetdata_cache_ttl` | `3600` | How long an answer is kept, in seconds |
+| `$internetdata_cache_ttl` | `3600` | How long an answer is kept, in seconds, up to a day |
 
 To give a location rules of its own, use `set` inside it. A second `js_var` of the same name would change every location instead, since nginx keeps the last one it reads:
 
@@ -169,7 +169,7 @@ On a paid plan, a crawler whose operator vouches for its address, such as Google
 
 An address is looked up once and its answer kept for an hour, in memory every nginx worker shares. Requests that arrive together from one address share a lookup. Private addresses are never looked up. `js_fetch_keepalive 8;`, on nginx's own packages, keeps connections to the API open between lookups.
 
-If the API doesn't answer within `js_fetch_timeout`, which `internetdata.conf` sets to 2.5 seconds, or your quota is used up, the visitor goes through with the reason in `$internetdata_error`, unless `$internetdata_fail_closed` is `on`. After three failures in a row, lookups rest for half a minute, so an outage holds up a few visitors and not all of them.
+If the API doesn't answer in time, or your quota is used up, the visitor goes through with the reason in `$internetdata_error`, unless `$internetdata_fail_closed` is `on`. `js_fetch_timeout`, which `internetdata.conf` sets to 2.5 seconds, bounds each step of a lookup, and `resolver_timeout` the DNS query before it. After three failures in a row, lookups rest for half a minute, so an outage holds up a few visitors and not all of them.
 
 ## What it sends
 

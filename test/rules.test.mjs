@@ -62,6 +62,9 @@ test('a wrong setting is named', () => {
         'and office is not an address or a range': { internetdata_allow_ips: '10.0.0.1 office' },
         'internetdata_action is "deny", not block or log': { internetdata_action: 'deny' },
         'internetdata_cache_ttl is "1h", not a whole number': { internetdata_cache_ttl: '1h' },
+        'internetdata_cache_ttl is "86401", not a whole number of seconds up to 86400': { internetdata_cache_ttl: '86401' },
+        'internetdata_fail_closed is "true", not on or off': { internetdata_fail_closed: 'true' },
+        'internetdata_forward is "no", not on or off': { internetdata_forward: 'no' },
     };
     for (const [message, variables] of Object.entries(wrong)) {
         assert.ok(settings(variables).problem.includes(message), `${message}: ${settings(variables).problem}`);

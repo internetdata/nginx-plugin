@@ -69,6 +69,14 @@ http {
         set \$internetdata_block_companies "Example Hosting, Inc.; 31173.SE";
         set \$internetdata_action log;
         location / { $5 include /etc/nginx/internetdata/proxy.conf; proxy_pass http://stand-in:9002; }
+        # nginx refuses to list a folder, which is no refusal of ours.
+        location /listing/ { $5 alias /etc/nginx/; }
+    }
+    server {
+        listen 80; server_name other.test; $4
+        set \$internetdata_api_key test-key-2;
+        set \$internetdata_cache_ttl 0;
+        location / { $5 include /etc/nginx/internetdata/proxy.conf; proxy_pass http://stand-in:9002; }
     }
     server {
         listen 80; server_name quiet.test; $4

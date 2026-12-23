@@ -73,9 +73,24 @@ assert.deepEqual([logged.matched, logged.vpn], ['vpn,country,company', '1']);
 assert.deepEqual(await app('quiet.test', '185.65.134.1', forged), { matched: 'vpn' });
 assert.deepEqual(await app('broken.test', '185.65.134.1'), { error: 'settings' });
 
-// Requests from one address that come together share one lookup.
-const together = await Promise.all(Array.from({ length: 30 }, () => app('tag.test', '45.33.0.1')));
-assert.deepEqual([new Set(together.map((got) => got['as-name'])).size, await times('45.33.0.1')], [1, 1]);
+const listing = await visit('log.test', '185.65.134.1', { accept: 'text/html' }, '/listing/');
+assert.deepEqual([listing.status, listing.body.includes('VPN')], [403, false], 'a 403 of nginx\'s own');
+
+// Requests from one address that come together share one lookup, and a site with another key has its own, even where it
+// keeps no answer.
+for (const [site, lookups] of [['tag.test', 1], ['other.test', 2]]) {
+    const together = await Promise.all(Array.from({ length: 30 }, () => app(site, '45.33.0.1')));
+    assert.deepEqual([new Set(together.map((got) => got['as-name'])).size, await times('45.33.0.1')], [1, lookups], site);
+}
+
+// A visitor who reloads during a slow lookup isn't left waiting on the one they gave up.
+const given = request({ hostname: host, path: '/', headers: { host: 'tag.test', 'x-forwarded-for': '45.33.0.3' } }).on('error', () => {});
+given.end();
+await new Promise((resolve) => setTimeout(resolve, 100));
+given.destroy();
+const reloaded = await visit('tag.test', '45.33.0.3');
+assert.equal(JSON.parse(reloaded.body).country, 'US');
+assert.ok(reloaded.ms < 2200, `the reload took ${reloaded.ms.toFixed(0)} ms`);
 
 const started = await visit('tag.test', '45.32.255.1');
 assert.deepEqual(JSON.parse(started.body), { error: 'server_error' });
@@ -93,7 +108,7 @@ const each = async (site, address) => {
     return ((performance.now() - begun) / 200).toFixed(2);
 };
 await each('plain.test', '81.2.69.142');
-console.log(`a request takes ${await each('plain.test', '81.2.69.142')} ms without it, ${await each('tag.test', '81.2.69.142')} for a known visitor`);
+console.log(`a reload during a slow lookup took ${reloaded.ms.toFixed(0)} ms, a request takes ${await each('plain.test', '81.2.69.142')} ms without it, ${await each('tag.test', '81.2.69.142')} for a known visitor`);
 
 // Three failures in a row, and the next visitors aren't asked about. A success before would have counted as an end.
 await visit('tag.test', '45.32.255.2');

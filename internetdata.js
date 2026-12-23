@@ -20,6 +20,8 @@ const COUNTRIES = [
     'YE YT ZA ZM ZW',
 ].join(' ').split(' ');
 
+// A day, which is as long as internetdata.conf's zone keeps anything.
+const MAX_TTL = 86400;
 // A failed lookup is remembered this long, so an outage costs an address one wait and not one for every request.
 const FAILURE_MS = 10 * 1000;
 // Three failures in a row, whoever they were for, and lookups rest this long, so an outage holds up a few visitors.
@@ -28,6 +30,10 @@ const REST_MS = 30 * 1000;
 // How long a request waits on another's lookup, and how often it looks.
 const WAIT_MS = 5000;
 const POLL_MS = 15;
+// A lookup out for longer may be one whose visitor went away, so the next in line asks again.
+const STALE_MS = 1000;
+// The least an answer is kept, so that requests arriving together share it whatever the setting.
+const SHARED_MS = 1000;
 
 /**
  * For js_access, in njs 0.9.9 and later. A refused visitor gets the page at once, and anyone else goes on.
@@ -53,7 +59,9 @@ async function auth(r) {
  * The page behind auth_request's 403, for error_page. A 403 that isn't ours, such as a deny rule's, gets a plain one.
  */
 function refusal(r) {
-    if (r.variables.internetdata_matched) {
+    const matched = text(r.variables.internetdata_matched);
+    // In log mode a match refuses no one.
+    if (matched === 'unavailable' || (matched !== '' && readSettings(r.variables).action === 'block')) {
         refuse(r);
         return;
     }
@@ -108,8 +116,8 @@ function readSettings(v) {
             .filter((entry) => entry !== ''),
         allowIps: [],
         action: text(v.internetdata_action).toLowerCase() || 'block',
-        failClosed: text(v.internetdata_fail_closed).toLowerCase() === 'on',
-        forward: text(v.internetdata_forward).toLowerCase() !== 'off',
+        failClosed: text(v.internetdata_fail_closed).toLowerCase() || 'off',
+        forward: text(v.internetdata_forward).toLowerCase() || 'on',
         cacheTtl: numberOf(v.internetdata_cache_ttl, 3600),
         problem: '',
     };
@@ -154,10 +162,19 @@ function readSettings(v) {
     if (settings.action !== 'block' && settings.action !== 'log') {
         wrong('action', settings.action, 'not block or log');
     }
-    if (!(settings.cacheTtl >= 0)) {
-        wrong('cache_ttl', v.internetdata_cache_ttl, 'not a whole number of seconds');
+    if (!(settings.cacheTtl <= MAX_TTL)) {
+        wrong('cache_ttl', v.internetdata_cache_ttl, 'not a whole number of seconds up to ' + MAX_TTL);
     }
+    settings.failClosed = isOn(wrong, 'fail_closed', settings.failClosed);
+    settings.forward = isOn(wrong, 'forward', settings.forward);
     return settings;
+}
+
+function isOn(wrong, name, value) {
+    if (value !== 'on' && value !== 'off') {
+        wrong(name, value, 'not on or off');
+    }
+    return value === 'on';
 }
 
 function text(value) {
@@ -252,25 +269,21 @@ function tell(r, name, value) {
  */
 async function lookUp(r, settings, ip) {
     const dict = ngx.shared.internetdata;
-    const key = 'ip:' + ip;
-    const lock = 'lock:' + ip;
+    // Two sites of one nginx can have keys whose plans answer differently.
+    const site = ':' + hashOf(settings.apiKey + ' ' + settings.baseUrl);
+    const key = 'ip:' + ip + site;
+    const lock = 'lock:' + ip + site;
     const deadline = Date.now() + WAIT_MS;
     for (;;) {
-        const have = kept(dict, key) || kept(dict, 'rest');
+        const have = kept(dict, key) || kept(dict, 'rest' + site);
         if (have !== undefined) {
             return have;
         }
-        const now = Date.now();
-        if (dict.add(lock, String(now + WAIT_MS))) {
+        if (take(dict, lock, r.variables.request_id)) {
             break;
         }
-        if (now > Number(dict.get(lock) || 0)) {
-            // The request that held it went away before its answer came.
-            dict.delete(lock);
-            continue;
-        }
-        if (now > deadline) {
-            return { error: 'network', message: 'the lookup it waited for never ended' };
+        if (Date.now() > deadline) {
+            return { error: 'network', message: 'the lookup it waited for took too long' };
         }
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
@@ -278,11 +291,42 @@ async function lookUp(r, settings, ip) {
     let found = kept(dict, key);
     if (found === undefined) {
         found = await ask(settings, ip);
-        keep(dict, key, found, found.error ? Math.min(FAILURE_MS, settings.cacheTtl * 1000) : settings.cacheTtl * 1000);
-        rest(dict, found);
+        const ms = settings.cacheTtl * 1000;
+        keep(dict, key, found, Math.max(SHARED_MS, found.error ? Math.min(FAILURE_MS, ms) : ms));
+        rest(dict, site, found);
     }
-    dict.delete(lock);
+    if (text(dict.get(lock)).split(' ')[0] === r.variables.request_id) {
+        dict.delete(lock);
+    }
     return found;
+}
+
+// Whether this request is the one to look the address up. A lock holds who took it, and when.
+function take(dict, lock, id) {
+    const mine = id + ' ' + Date.now();
+    if (dict.add(lock, mine)) {
+        return true;
+    }
+    const held = text(dict.get(lock));
+    if (held === '' || Date.now() - Number(held.split(' ')[1]) < STALE_MS) {
+        return false;
+    }
+    // Of those who see one gone stale, only the first gets it.
+    if (!dict.add('stale:' + held, '1')) {
+        return false;
+    }
+    dict.set(lock, mine);
+    return true;
+}
+
+// Tells keys apart without keeping one: FNV-1a.
+function hashOf(value) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < value.length; i++) {
+        hash ^= value.charCodeAt(i);
+        hash = (hash + (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24)) >>> 0;
+    }
+    return hash.toString(16);
 }
 
 // Each entry says how long it holds, since the releases Debian and Ubuntu package time a whole zone alone.
@@ -296,27 +340,26 @@ function kept(dict, key) {
 }
 
 function keep(dict, key, found, ms) {
-    if (ms > 0) {
-        dict.set(key, JSON.stringify({ until: Date.now() + ms, found: found }));
-    }
+    dict.set(key, JSON.stringify({ until: Date.now() + ms, found: found }));
 }
 
-function rest(dict, found) {
+function rest(dict, site, found) {
+    const count = 'failures' + site;
     if (found.error !== 'network' && found.error !== 'server_error') {
-        if (dict.has('failures')) {
-            dict.delete('failures');
+        if (dict.has(count)) {
+            dict.delete(count);
         }
         return;
     }
-    const failures = Number(dict.get('failures') || 0) + 1;
-    dict.set('failures', String(failures));
+    const failures = Number(dict.get(count) || 0) + 1;
+    dict.set(count, String(failures));
     if (failures >= REST_AFTER) {
-        keep(dict, 'rest', found, REST_MS);
+        keep(dict, 'rest' + site, found, REST_MS);
     }
 }
 
-// Never raced against a timer: a worker of njs 1.0.2 crashes when a request ends with a fetch of its own still open. So
-// js_fetch_timeout is what ends one.
+// No timer of ours runs beside a fetch. A worker of njs 1.0.2 crashes when a request ends with its fetch still open, and
+// in Debian's 0.8.9 a request that clears a timer after one never ends. So js_fetch_timeout is what bounds it.
 async function ask(settings, ip) {
     let reply;
     let body;

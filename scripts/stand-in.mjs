@@ -17,6 +17,7 @@ const known = {
     '66.249.66.1': { is_hosting: true, bot: { verified: true }, location: { country: 'US' }, asn: { asn: 15169, name: 'Google LLC' } },
     '45.33.0.1': { location: { country: 'US' }, asn: { asn: 63949, name: 'Slow, Inc.' }, delay: 300 },
     '45.33.0.2': { location: { country: 'US' }, delay: 6000 },
+    '45.33.0.3': { location: { country: 'US' }, delay: 600 },
 };
 const asked = {};
 
@@ -28,7 +29,7 @@ createServer((req, res) => {
     }
     const caller = `${req.headers.host.split(':')[0]} ${ip}`;
     asked[caller] = (asked[caller] ?? 0) + 1;
-    const allowed = req.headers.authorization === 'Bearer test-key'
+    const allowed = /^Bearer test-key(-2)?$/.test(req.headers.authorization)
         && /^internetdata-(nginx|openresty)\/\d+\.\d+\.\d+( |$)/.test(req.headers['user-agent']);
     const found = known[ip];
     setTimeout(() => {
