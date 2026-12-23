@@ -82,7 +82,9 @@ async function check(r) {
     if (address === undefined || !isPublic(address) || inRanges(address, settings.allowIps)) {
         return false;
     }
-    const found = await lookUp(r, settings, r.remoteAddress);
+    // A listener for both writes an IPv4 visitor as an IPv6 address.
+    const ip = address.length === 4 ? address.join('.') : r.remoteAddress;
+    const found = await lookUp(r, settings, ip);
     if (found.error) {
         say(r, 'a lookup failed (' + found.error + '): ' + found.message, 60 * 1000);
         tell(r, 'error', found.error);

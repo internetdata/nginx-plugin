@@ -54,6 +54,8 @@ http {
 
 `resolver` is where nginx looks up the API's own address: your network's DNS server, or a public one as above. With no rules, the module refuses no one and only tells your app who each visitor is. A location without `js_access` isn't checked, but give it `proxy.conf` too where it reaches the same app: that file is what drops the headers a visitor makes up.
 
+Where a location has `satisfy any` and a password, a visitor the module lets through still needs the password, and one it refuses stays refused.
+
 Keep the line with your key in a file only root can read, and `include` it: nginx reads its configuration as root.
 
 ### Debian and Ubuntu packages
@@ -93,7 +95,7 @@ Have nginx's [realip module](https://nginx.org/en/docs/http/ngx_http_realip_modu
 
 ## Read the visitor
 
-Your app gets a header for each thing that is known, and none for what isn't. A header the visitor sends under one of these names never reaches it, so it can trust them. (nginx drops one spelled with underscores by itself: leave `underscores_in_headers` off, as it is by default.) Each is also an nginx variable, for a log format or a rule of your own.
+Your app gets a header for each thing that is known, and none for what isn't. A header the visitor sends under one of these names never reaches it, so it can trust them. (nginx drops one spelled with underscores or dots by itself: leave `underscores_in_headers` off and `ignore_invalid_headers` on, as they are by default.) Each is also an nginx variable, for a log format or a rule of your own.
 
 | Header | Variable | Example | What it holds |
 | --- | --- | --- | --- |

@@ -14,7 +14,8 @@ work="$(mktemp -d)"
 trap 'docker ps -aq --filter "network=$network" | xargs -r docker rm -f > /dev/null; docker network rm "$network" > /dev/null; rm -rf "$work"' EXIT
 docker network create "$network" > /dev/null
 subnet="$(docker network inspect -f '{{(index .IPAM.Config 0).Subnet}}' "$network")"
-chmod a+rx "$work"
+echo 'staff:{PLAIN}secret' > "$work/staff"
+chmod -R a+rX "$work"
 
 # One server's nginx.conf: <host> <load line> <http lines> <server line> <what a checked location has>.
 config() {
@@ -58,7 +59,8 @@ http {
         location /staff {
             satisfy any;
             auth_basic staff;
-            auth_basic_user_file /etc/nginx/none;
+            auth_basic_user_file /etc/nginx/staff;
+            set \$internetdata_block vpn;
             $5 include /etc/nginx/internetdata/proxy.conf; proxy_pass http://stand-in:9002;
         }
     }
@@ -122,7 +124,8 @@ DOCKER
     esac
     echo "$network-$host" > "$work/$asked.name"
     docker run --rm --detach --name "$network-$host" --network "$network" --network-alias "$host" \
-        -v "$here:/etc/nginx/internetdata:ro" -v "$work/$host.conf:/etc/nginx/nginx.conf:ro" "$image" > /dev/null
+        -v "$here:/etc/nginx/internetdata:ro" -v "$work/$host.conf:/etc/nginx/nginx.conf:ro" \
+        -v "$work/staff:/etc/nginx/staff:ro" "$image" > /dev/null
     docker run --rm --network "$network" -v "$here/scripts/visit.mjs:/visit.mjs:ro" "$node" node /visit.mjs "$host" "$route" || return 1
     packaged="$(docker logs "$network-$host" 2>&1; docker exec "$network-$host" sh -c 'cat /var/log/nginx/error.log 2> /dev/null' || true)"
     grep -qF 'internetdata: $internetdata_block is "proxies", and proxies is none of vpn' <<< "$packaged" ||
@@ -149,7 +152,9 @@ for asked in "${servers[@]}" ; do
     fi
     failed=1
     { echo "$asked:"; cat "$work/$asked.log"; } >&2
-    name="$(cat "$work/$asked.name" 2> /dev/null)" && { docker logs "$name" 2>&1; docker exec "$name" cat /var/log/nginx/error.log; } 2>&1 |
-        grep -vE 'notice|docker-entrypoint' | tail -20 >&2 || true
+    # In nginx's own image that file is the terminal, which a plain cat would wait on.
+    name="$(cat "$work/$asked.name" 2> /dev/null)" &&
+        { docker logs "$name" 2>&1; docker exec "$name" sh -c 'cat /var/log/nginx/error.log 2> /dev/null'; } |
+            grep -vE 'notice|docker-entrypoint' | tail -20 >&2 || true
 done
 exit "$failed"
