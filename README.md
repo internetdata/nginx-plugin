@@ -5,7 +5,7 @@
 
 The official [InternetData](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=nginx-plugin) module for nginx. It looks up every visitor's IP address before their request reaches your app, and hands the app their country, network and company in request headers. It can refuse visitors by any of those, or by whether they come through a VPN, a proxy or Tor.
 
-It's written in [njs](https://nginx.org/en/docs/njs/), the JavaScript that nginx runs itself, so there's nothing to compile. Lookups go to the InternetData API. To keep them on your own server, load our databases with [nginx's GeoIP2 module](https://docs.internetdata.io/integrations/nginx) instead.
+It's written in [njs](https://nginx.org/en/docs/njs/), the JavaScript that nginx runs itself, so there's nothing to compile. Lookups go to the InternetData API. To keep them on your own server, load our databases with [nginx's GeoIP2 module](https://docs.internetdata.io/integrations/nginx?utm_source=readme&utm_medium=referral&utm_campaign=nginx-plugin) instead.
 
 ## Getting Started
 
