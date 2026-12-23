@@ -165,7 +165,7 @@ A setting that's wrong stops the module checking anyone until it's fixed, and ng
 
 Country and network rules work on a free key, and company rules on a paid plan that includes the company, at the volume you need. The [pricing page](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=nginx-plugin) says which plan answers what. A rule on something your plan doesn't answer never matches, and the error log says so once an hour.
 
-A crawler whose operator vouches for its address, such as Googlebot, is never refused, where your plan answers `bot`. Without that, let the ranges your search engines publish through with `$internetdata_allow_ips` before you act on `hosting` or let in only some countries. The log reminds you once. A privacy relay is judged as a relay alone, even where it runs on a hosting network.
+A crawler whose operator vouches for its address, such as Googlebot, is never refused, where your plan answers `bot`. Without that, let the ranges your search engines publish through with `$internetdata_allow_ips` before you act on `hosting` or let in only some countries. The log reminds you once. A privacy relay never matches `hosting` or a proxy signal, though many of its addresses are both, since most people on one have an iPhone or a company laptop. `relay` alone decides about them.
 
 ## Costs and failures
 

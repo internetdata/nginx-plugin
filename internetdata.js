@@ -194,6 +194,10 @@ function numberOf(value, otherwise) {
 
 // ---- Rules
 
+// Many of iCloud Private Relay's own addresses are on hosting networks or seen in proxy pools too, so neither counts
+// against one: the relay signal alone says what becomes of its people.
+const NOT_FOR_RELAYS = ['hosting', 'pubproxy', 'resproxy', 'mobproxy', 'dcproxy', 'ispproxy'];
+
 /**
  * What a visitor matches: a signal $internetdata_block names, or country, asn or company. A bot whose operator vouches
  * for its address is never refused for where it comes from: search engines crawl from hosting networks, and from one
@@ -203,9 +207,8 @@ function judge(settings, found) {
     if (found.verifiedBot) {
         return [];
     }
-    // iCloud Private Relay and company gateways run on hosting networks, so a relay is judged as a relay alone.
     const matched = settings.block.filter((signal, i) => found.flags[signal] === true
-        && settings.block.indexOf(signal) === i && !(signal === 'hosting' && found.flags.relay === true));
+        && settings.block.indexOf(signal) === i && !(found.flags.relay === true && NOT_FOR_RELAYS.includes(signal)));
     // A visitor whose country is unknown matches neither list.
     if (found.country !== '' && (settings.blockCountries.includes(found.country)
         || (settings.allowCountries.length > 0 && !settings.allowCountries.includes(found.country)))) {

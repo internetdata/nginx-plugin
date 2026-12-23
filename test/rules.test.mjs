@@ -29,10 +29,15 @@ test('each rule matches what it names, and nothing else', () => {
     assert.equal(judged({ internetdata_block_companies: 'Example, Inc.' }), '');
 });
 
-test('a relay is judged as a relay alone, a vouched-for bot is never refused, and no country matches no list', () => {
+test('a relay counts as no proxy and no hosting network, a vouched-for bot is never refused, and no country matches no list', () => {
     const relay = { ...paid, is_vpn: false, is_relay: true, is_hosting: true };
     assert.equal(judged({ internetdata_block: 'hosting' }, relay), '');
     assert.equal(judged({ internetdata_block: 'hosting relay' }, relay), 'relay');
+    const proxies = 'pubproxy resproxy mobproxy dcproxy ispproxy';
+    const pooled = { ...relay, is_pubproxy: true, is_resproxy: true, is_mobproxy: true, is_dcproxy: true, is_ispproxy: true };
+    assert.equal(judged({ internetdata_block: proxies }, pooled), '');
+    assert.equal(judged({ internetdata_block: `${proxies} relay` }, pooled), 'relay');
+    assert.equal(judged({ internetdata_block: proxies }, { ...pooled, is_relay: false }), proxies);
     const everything = { internetdata_block: 'vpn hosting', internetdata_allow_countries: 'AQ' };
     assert.equal(judged(everything, { ...paid, bot: { verified: true } }), '');
     assert.equal(judged(everything, { ...paid, bot: { verified: false } }), 'vpn hosting country');
