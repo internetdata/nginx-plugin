@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.2 - 2026-12-26
+
+### Fixes
+
+- Let visitors through while a lookup can't be made where `$internetdata_action` is `log`, with `$internetdata_fail_closed` on too: they were all refused ([`eedd51c`](https://github.com/internetdata/nginx-plugin/commit/eedd51ccdafa13feb189859f1bb1ebf9faea34a3))
+- Keep an answer when another lookup of the same address fails after it: a visitor on a refused VPN could pass for ten seconds ([`eedd51c`](https://github.com/internetdata/nginx-plugin/commit/eedd51ccdafa13feb189859f1bb1ebf9faea34a3))
+- Count one stalled address as one failure: three requests from it stopped everybody's lookups for half a minute ([`eedd51c`](https://github.com/internetdata/nginx-plugin/commit/eedd51ccdafa13feb189859f1bb1ebf9faea34a3))
+- Give the whole path of `fastcgi.conf` in the README: nginx has a file of its own by that name, which leaves a visitor's own `X-InternetData-` headers in place ([`eedd51c`](https://github.com/internetdata/nginx-plugin/commit/eedd51ccdafa13feb189859f1bb1ebf9faea34a3))
+
 ## 1.0.1 - 2026-12-23
 
 ### Fixes
