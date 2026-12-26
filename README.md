@@ -81,7 +81,7 @@ On this route, `set` a setting in a location and never in the `server` block, wh
 
 ### PHP and other FastCGI apps
 
-For a location with `fastcgi_pass`, include `fastcgi.conf` in place of `proxy.conf`. PHP then reads `$_SERVER['HTTP_X_INTERNETDATA_COUNTRY']`.
+For a location with `fastcgi_pass`, put `include /etc/nginx/internetdata/fastcgi.conf;` in place of the `proxy.conf` line. Give the whole path: `fastcgi.conf` alone is nginx's own file, and with that one a visitor could send these headers themselves. PHP then reads `$_SERVER['HTTP_X_INTERNETDATA_COUNTRY']`.
 
 ### Behind a load balancer or CDN
 
@@ -131,7 +131,7 @@ Declare each setting once, in the `http` block, with `js_var`. A list takes comm
 | `$internetdata_action` | `block` | `block` answers a visitor who matches with a `403`; `log` lets them through marked |
 | `$internetdata_allow_ips` | | Addresses and ranges never looked up |
 | `$internetdata_block_message` | | The sentence a refused visitor reads, in place of one naming what was found |
-| `$internetdata_fail_closed` | `off` | `on` refuses visitors while a lookup can't be made |
+| `$internetdata_fail_closed` | `off` | `on` refuses visitors while a lookup can't be made, or marks them where `$internetdata_action` is `log` |
 | `$internetdata_forward` | `on` | `off` leaves everything but the match and the error out of the headers |
 | `$internetdata_cache_ttl` | `3600` | How long an answer is kept, in seconds, up to a day |
 

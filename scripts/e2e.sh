@@ -93,6 +93,12 @@ http {
         location / { $5 include /etc/nginx/internetdata/proxy.conf; proxy_pass http://stand-in:9002; }
     }
     server {
+        listen 80; server_name trial.test; $4
+        set \$internetdata_fail_closed on;
+        set \$internetdata_action log;
+        location / { $5 include /etc/nginx/internetdata/proxy.conf; proxy_pass http://stand-in:9002; }
+    }
+    server {
         listen 80; server_name broken.test; $4
         set \$internetdata_block proxies;
         location / { $5 include /etc/nginx/internetdata/proxy.conf; proxy_pass http://stand-in:9002; }

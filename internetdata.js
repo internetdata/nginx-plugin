@@ -61,7 +61,7 @@ async function auth(r) {
 function refusal(r) {
     const matched = text(r.variables.internetdata_matched);
     // In log mode a match refuses no one.
-    if (matched === 'unavailable' || (matched !== '' && readSettings(r.variables).action === 'block')) {
+    if (matched !== '' && readSettings(r.variables).action === 'block') {
         refuse(r);
         return;
     }
@@ -91,7 +91,7 @@ async function check(r) {
         if (settings.failClosed) {
             tell(r, 'matched', 'unavailable');
         }
-        return settings.failClosed;
+        return settings.failClosed && settings.action === 'block';
     }
     if (settings.forward) {
         tellAll(r, found);
@@ -287,13 +287,15 @@ async function lookUp(r, settings, ip) {
     const site = ':' + hashOf(settings.apiKey + ' ' + settings.baseUrl);
     const key = 'ip:' + ip + site;
     const lock = 'lock:' + ip + site;
+    // Read once: nginx can answer each read of it with another.
+    const id = r.variables.request_id;
     const deadline = Date.now() + WAIT_MS;
     for (;;) {
         const have = kept(dict, key) || kept(dict, 'rest' + site);
         if (have !== undefined) {
             return have;
         }
-        if (take(dict, lock, r.variables.request_id)) {
+        if (take(dict, lock, id)) {
             break;
         }
         if (Date.now() > deadline) {
@@ -305,11 +307,19 @@ async function lookUp(r, settings, ip) {
     let found = kept(dict, key);
     if (found === undefined) {
         found = await ask(settings, ip);
+        // Out for long, it was taken over by the next in line, who may have been answered since.
+        const other = found.error ? kept(dict, key) : undefined;
+        if (other !== undefined && !other.error) {
+            found = other;
+        }
         const ms = settings.cacheTtl * 1000;
         keep(dict, key, found, Math.max(SHARED_MS, found.error ? Math.min(FAILURE_MS, ms) : ms));
-        rest(dict, site, found);
+        // Those who took turns at one address count as the one failure of whoever is last.
+        if (!found.error || holds(dict, lock, id)) {
+            rest(dict, site, found);
+        }
     }
-    if (text(dict.get(lock)).split(' ')[0] === r.variables.request_id) {
+    if (holds(dict, lock, id)) {
         dict.delete(lock);
     }
     return found;
@@ -331,6 +341,10 @@ function take(dict, lock, id) {
     }
     dict.set(lock, mine);
     return true;
+}
+
+function holds(dict, lock, id) {
+    return text(dict.get(lock)).split(' ')[0] === id;
 }
 
 // Tells keys apart without keeping one: FNV-1a.

@@ -109,9 +109,20 @@ const reloaded = await visit('tag.test', '45.33.0.3');
 assert.equal(JSON.parse(reloaded.body).country, 'US');
 assert.ok(reloaded.ms < 2200, `the reload took ${reloaded.ms.toFixed(0)} ms`);
 
+// A lookup out for longer than a second is taken over by the next in line. The one that was answered stands, whoever
+// comes back last, and those that failed on one address are one failure and rest nobody else's lookups.
+const inTurn = await Promise.all([0, 1, 2].map(() => visit('refuse.test', '45.33.0.5')));
+assert.equal(await times('45.33.0.5'), 2, 'the second in line asked again');
+assert.deepEqual([...inTurn, await visit('refuse.test', '45.33.0.5')].map((got) => got.status), [403, 403, 403, 403]);
+await Promise.all([0, 1, 2, 3].map(() => visit('refuse.test', '45.33.0.6')));
+assert.ok(await times('45.33.0.6') >= 3, 'three in line asked');
+await visit('refuse.test', '45.33.0.7');
+assert.equal(await times('45.33.0.7'), 1, 'the next visitor is still looked up');
+
 const started = await visit('tag.test', '45.32.255.1');
 assert.deepEqual(JSON.parse(started.body), { error: 'server_error' });
 assert.equal((await visit('closed.test', '45.32.255.1', { accept: 'text/html' })).status, 403);
+assert.deepEqual(await app('trial.test', '45.32.255.1'), { matched: 'unavailable', error: 'server_error' }, 'log refuses no one');
 assert.equal(await times('45.32.255.1'), 1);
 const late = await visit('tag.test', '45.33.0.2');
 assert.deepEqual(JSON.parse(late.body), { error: 'network' });
