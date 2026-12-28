@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.3 - 2026-12-28
+
+### Fixes
+
+- Ask somebody nobody could look up to try again in a minute, where `$internetdata_fail_closed` showed them your `$internetdata_block_message` ([`c13a645`](https://github.com/internetdata/nginx-plugin/commit/c13a645dbbf55d477da90c77bfdc1e85e911b4e1))
+
 ## 1.0.2 - 2026-12-26
 
 ### Fixes
