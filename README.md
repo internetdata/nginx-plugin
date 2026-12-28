@@ -130,7 +130,7 @@ Declare each setting once, in the `http` block, with `js_var`. A list takes comm
 | `$internetdata_block_companies` | | Companies to act on by domain or full name, separated by semicolons |
 | `$internetdata_action` | `block` | `block` answers a visitor who matches with a `403`; `log` lets them through marked |
 | `$internetdata_allow_ips` | | Addresses and ranges never looked up |
-| `$internetdata_block_message` | | The sentence a refused visitor reads, in place of one naming what was found |
+| `$internetdata_block_message` | | The sentence a visitor your rules refuse reads, in place of one naming what was found |
 | `$internetdata_fail_closed` | `off` | `on` refuses visitors while a lookup can't be made, or marks them where `$internetdata_action` is `log` |
 | `$internetdata_forward` | `on` | `off` leaves everything but the match and the error out of the headers |
 | `$internetdata_cache_ttl` | `3600` | How long an answer is kept, in seconds, up to a day |

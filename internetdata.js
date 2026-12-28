@@ -578,8 +578,10 @@ function refuse(r) {
         return;
     }
     r.headersOut['Content-Type'] = 'text/html; charset=utf-8';
-    r.return(403, page(text(r.variables.internetdata_block_message)
-        || reason(text(r.variables.internetdata_matched).split(',')), r.remoteAddress));
+    const signals = text(r.variables.internetdata_matched).split(',');
+    // Your sentence is for people your rules refuse. One nobody could look up may be on no VPN at all.
+    const own = signals.includes('unavailable') ? '' : text(r.variables.internetdata_block_message);
+    r.return(403, page(own || reason(signals), r.remoteAddress));
 }
 
 function reason(signals) {

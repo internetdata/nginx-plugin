@@ -115,3 +115,18 @@ test('a refusal names what was found, and what to do about it', () => {
         assert.equal(module.reason(signals.split(',')), message);
     }
 });
+
+test('your own sentence is for people your rules refuse, not for one nobody could look up', () => {
+    const read = (matched) => {
+        let body = '';
+        module.refusal({
+            headersIn: { Accept: 'text/html' }, headersOut: {}, remoteAddress: '203.0.113.7',
+            variables: { internetdata_matched: matched, internetdata_block_message: 'Turn your VPN off.' },
+            return: (_, text) => { body = text; },
+        });
+        return body;
+    };
+    assert.match(read('vpn'), /<p>Turn your VPN off\.<\/p>/);
+    assert.match(read('unavailable'), /Try again in a minute/);
+    assert.doesNotMatch(read('unavailable'), /VPN/);
+});
